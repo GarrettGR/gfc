@@ -658,11 +658,6 @@ void gfc_matrix4_perspective(
     out[1][1] = 1 / (-halftanfov);
     out[2][2] = - (far / (far - near));
     out[2][3] = -1;
-    if ((far - near) == 0)
-    {
-        out[3][2] = 0;
-    }
-    else
     out[3][2] = -(far * near) / (far - near);
     return;
 }
