@@ -113,7 +113,6 @@ void gfc_input_init(char *configFile)
             if (map)
             {
                 gfc_list_append(gfc_input_manager.controllerMaps,map);
-                break;
             }
         }
     }
@@ -131,7 +130,6 @@ void gfc_input_init(char *configFile)
             if (controller)
             {
                 gfc_list_append(gfc_input_manager.controllers,controller);
-                break;
             }
         }
     }
@@ -346,7 +344,9 @@ GFC_InputController *gfc_input_controller_load(SJson *json,Uint8 index)
 {
     GFC_InputController *controller;
     SDL_Joystick   *joystick = NULL;
-    const char *map;
+    int devNum, openIndex = -1;
+    const char *map, *deviceName, *sdlName;
+
     if (!json)return NULL;
     controller = gfc_controller_new();
     if (!controller)
@@ -357,11 +357,30 @@ GFC_InputController *gfc_input_controller_load(SJson *json,Uint8 index)
     map = sj_object_get_string(json,"useMap");
     if (map)gfc_line_cpy(controller->mapName,map);
     controller->map = gfc_input_get_controller_map(map);
-    joystick = SDL_JoystickOpen(index);
 
     slog("(SDL) num joysticks: %d", SDL_NumJoysticks());
-    slog("(SDL) device name: %s", SDL_JoystickNameForIndex(index));
+    deviceName = sj_object_get_string(json,"deviceName");
+    if (deviceName)
+    {
+        for (devNum = 0; devNum < SDL_NumJoysticks(); devNum++)
+        {
+            sdlName = SDL_JoystickNameForIndex(devNum);
+            if (!sdlName) continue;
+            if (!strstr(sdlName,deviceName)) continue;
+            if (SDL_JoystickFromInstanceID(SDL_JoystickGetDeviceInstanceID(devNum))) continue;
+            openIndex = devNum;
+            break;
+        }
+        if (openIndex == -1)
+        {
+            slog("no joystick matching '%s' for controller %s",deviceName,controller->name);
+            return controller;
+        }
+    }
+    else openIndex = index; // fall back to position in  config
 
+    slog("(SDL) device name: %s", SDL_JoystickNameForIndex(openIndex));
+    joystick = SDL_JoystickOpen(openIndex);
     if (!joystick) {
         slog("SDL joystick error: %s", SDL_GetError());
         return controller;
@@ -423,7 +442,7 @@ GFC_InputControllerMap *gfc_input_controller_map_load(SJson *json)
             item = sj_array_nth(array,i);
             if (!item)continue;
             axis = gfc_controller_config_axis(item);
-            if (button)gfc_list_append(controller->axisMap,axis);
+            if (axis) gfc_list_append(controller->axisMap,axis);
         }
     }
     return controller;
