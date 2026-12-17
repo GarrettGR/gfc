@@ -358,7 +358,15 @@ GFC_InputController *gfc_input_controller_load(SJson *json,Uint8 index)
     if (map)gfc_line_cpy(controller->mapName,map);
     controller->map = gfc_input_get_controller_map(map);
     joystick = SDL_JoystickOpen(index);
-    if (!joystick)return controller;
+
+    slog("(SDL) num joysticks: %d", SDL_NumJoysticks());
+    slog("(SDL) device name: %s", SDL_JoystickNameForIndex(index));
+
+    if (!joystick) {
+        slog("SDL joystick error: %s", SDL_GetError());
+        return controller;
+    }
+
     controller->num_buttons = SDL_JoystickNumButtons(joystick);
     if (controller->num_buttons)
     {
@@ -372,6 +380,9 @@ GFC_InputController *gfc_input_controller_load(SJson *json,Uint8 index)
         controller->old_axis = gfc_allocate_array(sizeof(Sint16),controller->num_axis);
     }
     controller->controller = joystick;
+
+    slog("(GFC) controller has %d buttons, and %d axis", controller->num_buttons, controller->num_axis);
+
     return controller;
 }
 
@@ -2054,6 +2065,23 @@ void gfc_input_controller_slog(Uint8 controllerId)
         if (con->buttons[i])
         {
             slog("controller %i button %i is down",controllerId,i);
+        }
+    }
+    for (i = 0;i < con->num_axis;i++)
+    {
+        if ((i == 2)||(i == 5))
+        {
+            //triggers rest at -32768 -- only log once pulled partway
+            if (con->axis[i] > -28000)
+            {
+                slog("controller %i trigger axis %i is %i",controllerId,i,(int)con->axis[i]);
+            }
+            continue;
+        }
+        //sticks rest near 0 -- ignore drift around center (~3400 on left stick)
+        if ((con->axis[i] > 4000)||(con->axis[i] < -4000))
+        {
+            slog("controller %i axis %i is %i",controllerId,i,(int)con->axis[i]);
         }
     }
 }
